@@ -1,0 +1,100 @@
+# SG Console for Android
+
+原生 Android 客户端（Kotlin + Jetpack Compose），用于控制局域网内的 Surge。
+非官方项目，与 Surge 官方无关。
+
+## 当前状态
+
+可编译的 MVP 骨架，已接入：
+
+- 连接页：API 地址 + Key，支持“记住连接”（Key 用 EncryptedSharedPreferences 加密）
+- 概览：设备信息、实时上下行/累计流量、出站模式、MITM/Rewrite/Scripting/Capture 开关
+- 策略：策略组列表、成员展开、延迟、选择策略；自动组走 MCP 临时覆盖
+- 避让：自动组成员可标记/取消 `AVOID`，支持一键清除
+- 请求：最近请求列表
+- 设置：连接信息、断开、清除避让、关于
+- 演示模式：没有 Surge 也能查看界面
+
+尚未实现：实时流量曲线、DNS、外部资源、请求详情、快捷设置磁贴、前台服务、发布签名。
+
+## 环境要求
+
+- JDK 17
+- Android SDK：`platforms;android-35`、`build-tools;35.0.0`
+- 最低 Android 8.0（API 26），目标 API 35
+
+## 构建
+
+```bash
+export JAVA_HOME=/path/to/jdk17
+export ANDROID_HOME=/path/to/android-sdk
+./gradlew :app:assembleDebug
+```
+
+产物：`app/build/outputs/apk/debug/app-debug.apk`
+
+如果仓库里还没有 wrapper，可用本机 Gradle 直接构建：
+
+```bash
+gradle :app:assembleDebug
+```
+
+## 连接 Surge
+
+1. 在 Surge 配置的 `[General]` 中开启：
+
+```ini
+http-api = yourkey@0.0.0.0:6171
+```
+
+2. 手机与 Surge 在同一局域网或 VPN 内。
+3. 在 App 中填写 `http://<Surge-IP>:6171` 和 Key。
+
+自动策略组的临时覆盖需要额外开启：
+
+```ini
+http-api-mcp = true
+```
+
+避让（`/v1/policies/avoided`）走普通 HTTP API，不需要 MCP。
+
+## 安全设计
+
+- `network_security_config` 允许明文 HTTP，因为 Surge 地址由用户运行时填写，无法预先枚举
+- `PrivateNetworkGuard` 在 OkHttp 层拦截：只有私有/链路本地地址（10/8、172.16/12、192.168/16、
+  169.254/16、127/8、IPv6 ULA/link-local）允许 `http://`，其余必须 `https://`
+- Key 存在 EncryptedSharedPreferences（Android Keystore），不写日志
+- App 不收集、不上传任何数据
+
+## 目录
+
+```text
+app/src/main/java/com/carlcolin/sgconsole/
+├── MainActivity.kt          # 导航与轮询
+├── data/
+│   ├── ApiClient.kt         # OkHttp + Surge HTTP API + MCP
+│   ├── Models.kt            # 数据模型与响应解析
+│   ├── Store.kt             # 加密存储
+│   └── DemoData.kt          # 演示数据
+└── ui/
+    ├── AppViewModel.kt      # 状态与业务动作
+    ├── Theme.kt             # 深色主题
+    ├── Components.kt        # 通用组件
+    ├── ConnectScreen.kt
+    ├── OverviewScreen.kt
+    ├── PoliciesScreen.kt
+    ├── RequestsScreen.kt
+    └── SettingsScreen.kt
+```
+
+## 后续
+
+- 实时流量曲线（Compose Canvas / Vico）
+- DNS、外部资源、请求详情
+- 快捷设置磁贴、桌面小组件、前台服务通知
+- 连接发现（同网段 mDNS/扫描）与扫码导入
+- 发布签名、Play 上架材料、隐私政策
+
+## License
+
+MIT
