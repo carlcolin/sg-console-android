@@ -5,17 +5,18 @@
 
 ## 当前状态
 
-可编译的 MVP 骨架，已接入：
+版本 **0.3.5**（versionCode 8），可编译、可日常使用的客户端，已接入：
 
-- 连接页：API 地址 + Key，支持“记住连接”（Key 用 EncryptedSharedPreferences 加密）
-- 概览：设备信息、实时上下行/累计流量、出站模式、MITM/Rewrite/Scripting/Capture 开关
-- 策略：策略组列表、成员展开、延迟、选择策略；自动组走 MCP 临时覆盖
-- 避让：自动组成员可标记/取消 `AVOID`，支持一键清除
-- 请求：最近请求列表
-- 设置：连接信息、断开、清除避让、关于
-- 演示模式：没有 Surge 也能查看界面
+- **连接页**：API 地址 + Key，支持“记住连接”（Key 用 EncryptedSharedPreferences 加密），内置演示模式
+- **概览**：设备信息、实时上下行/累计流量、出站模式、MITM/Rewrite/Scripting/Capture 开关
+- **流量**：实时速率曲线、接口/策略维度明细、当前与峰值速度、多列排序
+- **策略**：策略组与成员展开、单组/全部延迟测试、选择节点；自动组走 MCP 临时覆盖
+- **避让**：自动组成员标记/取消 `AVOID`，一键清除
+- **请求**：最近/活动请求切换、URL/策略过滤、请求详情、结束活动连接
+- **DNS**：动态/静态记录、搜索、延迟测试、清空缓存
+- **设置**：连接信息、断开连接、外部资源刷新与更新、查看当前配置（密钥脱敏）、清除避让、关于
 
-尚未实现：实时流量曲线、DNS、外部资源、请求详情、快捷设置磁贴、前台服务、发布签名。
+尚未实现：快捷设置磁贴、桌面小组件、前台服务通知、连接发现（mDNS/扫码导入）、发布签名与上架。
 
 ## 环境要求
 
@@ -84,13 +85,13 @@ app/src/main/java/com/carlcolin/sgconsole/
     ├── OverviewScreen.kt
     ├── PoliciesScreen.kt
     ├── RequestsScreen.kt
+    ├── DnsScreen.kt
+    ├── TrafficScreen.kt
     └── SettingsScreen.kt
 ```
 
 ## 后续
 
-- 实时流量曲线（Compose Canvas / Vico）
-- DNS、外部资源、请求详情
 - 快捷设置磁贴、桌面小组件、前台服务通知
 - 连接发现（同网段 mDNS/扫描）与扫码导入
 - 发布签名、Play 上架材料、隐私政策
