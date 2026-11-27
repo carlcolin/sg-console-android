@@ -1,5 +1,6 @@
 package com.carlcolin.sgconsole.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,11 +33,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.carlcolin.sgconsole.data.SavedConnection
 
 @Composable
 fun ConnectScreen(
     state: UiState,
     onConnect: (String, String, Boolean) -> Unit,
+    onSelectSaved: (SavedConnection) -> Unit,
+    onRemoveSaved: (SavedConnection) -> Unit,
     onDemo: () -> Unit,
     snackbar: SnackbarHostState
 ) {
@@ -64,7 +69,7 @@ fun ConnectScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = TextMuted
             )
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(24.dp))
 
             OutlinedTextField(
                 value = base,
@@ -127,6 +132,43 @@ fun ConnectScreen(
             TextButton(onClick = onDemo, modifier = Modifier.fillMaxWidth()) {
                 Text("先看演示界面")
             }
+            Spacer(Modifier.height(20.dp))
+            if (state.saved.isNotEmpty()) {
+                Text("已保存的连接", style = MaterialTheme.typography.titleSmall, color = TextMain)
+                Spacer(Modifier.height(4.dp))
+                state.saved.forEach { connection ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelectSaved(connection) }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                connection.name,
+                                color = TextMain,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                connection.base,
+                                color = TextMuted,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        TextButton(onClick = { onRemoveSaved(connection) }) {
+                            Text("删除", color = Red, fontSize = 11.sp)
+                        }
+                    }
+                }
+                Text(
+                    "点条目直接连接；删除只移除本机保存",
+                    color = TextMuted,
+                    fontSize = 10.sp
+                )
+                Spacer(Modifier.height(16.dp))
+            }
+
             Spacer(Modifier.height(24.dp))
             Text(
                 "需要 Surge 开启 http-api，且手机与 Surge 在同一局域网或 VPN 内。",

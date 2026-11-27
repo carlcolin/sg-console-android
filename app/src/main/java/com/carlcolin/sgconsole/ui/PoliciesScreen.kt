@@ -1,5 +1,6 @@
 package com.carlcolin.sgconsole.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,7 +46,9 @@ fun PoliciesScreen(
     onRefresh: () -> Unit,
     onSelect: (Group, String) -> Unit,
     onAvoid: (String, Boolean) -> Unit,
-    onClearAvoided: () -> Unit
+    onClearAvoided: () -> Unit,
+    onTestGroup: (String) -> Unit,
+    onTestAll: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(setOf<String>()) }
 
@@ -58,6 +61,9 @@ fun PoliciesScreen(
         ) {
             Text("策略组", style = MaterialTheme.typography.titleMedium, color = TextMain)
             Spacer(Modifier.weight(1f))
+            TextButton(onClick = onTestAll) {
+                Text("测试全部", fontSize = 11.sp)
+            }
             if (state.avoided.isNotEmpty()) {
                 TextButton(onClick = onClearAvoided) {
                     Text("清除避让 (${state.avoided.size})")
@@ -88,7 +94,9 @@ fun PoliciesScreen(
                             }
                         },
                         onSelect = onSelect,
-                        onAvoid = onAvoid
+                        onAvoid = onAvoid,
+                        onTest = { onTestGroup(group.name) },
+                        overridden = state.overrides.containsKey(group.name)
                     )
                 }
             }
@@ -102,7 +110,9 @@ private fun GroupCard(
     expanded: Boolean,
     onToggle: () -> Unit,
     onSelect: (Group, String) -> Unit,
-    onAvoid: (String, Boolean) -> Unit
+    onAvoid: (String, Boolean) -> Unit,
+    onTest: () -> Unit,
+    overridden: Boolean
 ) {
     Card(
         shape = RoundedCornerShape(14.dp),
@@ -124,7 +134,10 @@ private fun GroupCard(
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
-                group.selected?.let { Pill(it, Green) }
+                group.selected?.let { Pill(it, if (overridden) Amber else Green) }
+                TextButton(onClick = onTest) {
+                    Text("测速", fontSize = 10.sp)
+                }
                 Icon(
                     if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
                     contentDescription = null,
@@ -134,9 +147,18 @@ private fun GroupCard(
             if (expanded) {
                 HorizontalDivider(color = Color(0xFF1F2937))
                 group.members.forEach { member ->
+                    val selected = group.selected == member.name
+                    val accent = if (overridden) Amber else Green
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .background(
+                                when {
+                                    member.avoided -> Red.copy(alpha = 0.06f)
+                                    selected -> accent.copy(alpha = 0.08f)
+                                    else -> Color.Transparent
+                                }
+                            )
                             .clickable { onSelect(group, member.name) }
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -144,12 +166,19 @@ private fun GroupCard(
                         Text(
                             member.name,
                             modifier = Modifier.weight(1f),
-                            color = if (group.selected == member.name) Green else TextMain,
+                            color = when {
+                                member.avoided -> Red
+                                selected -> accent
+                                else -> TextMain
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (member.avoided) Pill("AVOID", Amber)
+                        if (selected) {
+                            Pill("当前", accent)
+                            Spacer(Modifier.width(4.dp))
+                        }
                         member.type?.let {
                             Spacer(Modifier.width(4.dp))
                             Pill(it.take(12), TextMuted)
@@ -165,7 +194,7 @@ private fun GroupCard(
                                 Text(
                                     if (member.avoided) "恢复" else "避让",
                                     fontSize = 11.sp,
-                                    color = if (member.avoided) Amber else TextMuted
+                                    color = if (member.avoided) Red else TextMuted
                                 )
                             }
                         }

@@ -8,6 +8,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.io.IOException
 import java.net.Inet4Address
 import java.net.Inet6Address
@@ -57,6 +58,34 @@ class ApiClient {
             .post(body.toString().toRequestBody(jsonType))
             .build()
         return execute(request)
+    }
+
+    fun postAny(path: String, body: JSONObject): Any? {
+        val request = Request.Builder()
+            .url(baseUrl + path)
+            .header("X-Key", apiKey)
+            .header("Accept", "application/json")
+            .post(body.toString().toRequestBody(jsonType))
+            .build()
+        return client.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw ApiException(response.code, text.take(200))
+            if (text.isBlank()) null else JSONTokener(text).nextValue()
+        }
+    }
+
+    fun getText(path: String): String {
+        val request = Request.Builder()
+            .url(baseUrl + path)
+            .header("X-Key", apiKey)
+            .header("Accept", "text/plain")
+            .get()
+            .build()
+        return client.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw ApiException(response.code, text.take(200))
+            text
+        }
     }
 
     fun mcpCall(name: String, args: JSONObject): JSONObject {

@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -32,12 +34,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlcolin.sgconsole.ui.AppViewModel
 import com.carlcolin.sgconsole.ui.Bg
 import com.carlcolin.sgconsole.ui.ConnectScreen
+import com.carlcolin.sgconsole.ui.DnsScreen
 import com.carlcolin.sgconsole.ui.OverviewScreen
 import com.carlcolin.sgconsole.ui.Panel
 import com.carlcolin.sgconsole.ui.PoliciesScreen
 import com.carlcolin.sgconsole.ui.RequestsScreen
 import com.carlcolin.sgconsole.ui.SettingsScreen
 import com.carlcolin.sgconsole.ui.SgTheme
+import com.carlcolin.sgconsole.ui.TrafficScreen
 import com.carlcolin.sgconsole.ui.UiState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -62,6 +66,8 @@ class MainActivity : ComponentActivity() {
                     ConnectScreen(
                         state = state,
                         onConnect = { base, key, remember -> vm.connect(base, key, remember) },
+                        onSelectSaved = vm::selectSaved,
+                        onRemoveSaved = vm::removeSaved,
                         onDemo = vm::enterDemo,
                         snackbar = snackbar
                     )
@@ -84,9 +90,22 @@ private fun MainScaffold(state: UiState, vm: AppViewModel, snackbar: SnackbarHos
                 0 -> vm.refreshOverview()
                 1 -> vm.refreshPolicies()
                 2 -> vm.refreshRequests()
+                3 -> vm.refreshDns()
+                4 -> vm.refreshTraffic()
             }
-            delay(if (tab == 1) 8_000 else 5_000)
+            delay(
+                when (tab) {
+                    1 -> 8_000
+                    3 -> 10_000
+                    4 -> 3_000
+                    else -> 5_000
+                }
+            )
         }
+    }
+
+    LaunchedEffect(tab) {
+        if (tab == 5) vm.refreshResources()
     }
 
     Scaffold(
@@ -115,6 +134,18 @@ private fun MainScaffold(state: UiState, vm: AppViewModel, snackbar: SnackbarHos
                 NavigationBarItem(
                     selected = tab == 3,
                     onClick = { tab = 3 },
+                    icon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    label = { Text("DNS") }
+                )
+                NavigationBarItem(
+                    selected = tab == 4,
+                    onClick = { tab = 4 },
+                    icon = { Icon(Icons.Filled.Star, contentDescription = null) },
+                    label = { Text("统计") }
+                )
+                NavigationBarItem(
+                    selected = tab == 5,
+                    onClick = { tab = 5 },
                     icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
                     label = { Text("设置") }
                 )
@@ -134,14 +165,37 @@ private fun MainScaffold(state: UiState, vm: AppViewModel, snackbar: SnackbarHos
                     onRefresh = vm::refreshPolicies,
                     onSelect = vm::selectPolicy,
                     onAvoid = vm::toggleAvoid,
-                    onClearAvoided = vm::clearAvoided
+                    onClearAvoided = vm::clearAvoided,
+                    onTestGroup = vm::testGroup,
+                    onTestAll = vm::testAllGroups
                 )
-                2 -> RequestsScreen(state = state, onRefresh = vm::refreshRequests)
+                2 -> RequestsScreen(
+                    state = state,
+                    onRefresh = vm::refreshRequests,
+                    onTab = vm::setRequestTab,
+                    onQuery = vm::setRequestQuery,
+                    onDetail = vm::openRequestDetail,
+                    onKill = vm::killRequest,
+                    onCloseDetail = vm::closeRequestDetail
+                )
+                3 -> DnsScreen(
+                    state = state,
+                    onRefresh = vm::refreshDns,
+                    onTab = vm::setDnsTab,
+                    onQuery = vm::setDnsQuery,
+                    onFlush = vm::flushDns,
+                    onTestDelay = vm::testDnsDelay
+                )
+                4 -> TrafficScreen(state = state, onRefresh = vm::refreshTraffic)
                 else -> SettingsScreen(
                     state = state,
                     onRefresh = vm::refreshOverview,
                     onDisconnect = vm::disconnect,
-                    onClearAvoided = vm::clearAvoided
+                    onClearAvoided = vm::clearAvoided,
+                    onRefreshResources = vm::refreshResources,
+                    onUpdateResource = vm::updateResource,
+                    onUpdateAllResources = vm::updateAllResources,
+                    onLoadProfile = vm::loadProfile
                 )
             }
         }
