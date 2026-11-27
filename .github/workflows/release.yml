@@ -1,0 +1,85 @@
+name: Release APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept SDK licenses
+        run: yes | sdkmanager --licenses > /dev/null || true
+
+      - name: Install Android SDK packages
+        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Build debug APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Prepare release asset
+        id: pkg
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ -z "${VERSION}" ] || [ "${VERSION}" = "${GITHUB_REF_NAME}" ]; then
+            VERSION="dev-${GITHUB_SHA::7}"
+          fi
+          FILE="sg-console-${VERSION}-debug.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "${FILE}"
+          sha256sum "${FILE}" > "${FILE}.sha256"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "file=${FILE}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sg-console-${{ steps.pkg.outputs.version }}-debug
+          path: |
+            ${{ steps.pkg.outputs.file }}
+            ${{ steps.pkg.outputs.file }}.sha256
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: SG Console ${{ github.ref_name }} (debug)
+          files: |
+            ${{ steps.pkg.outputs.file }}
+            ${{ steps.pkg.outputs.file }}.sha256
+          generate_release_notes: true
+          body: |
+            ### 安装
+            - 最低 Android 8.0（API 26），目标 API 35
+            - **debug 签名**：与本地构建的包签名不同，装过其他 debug 包的需先卸载
+            - 连接 Surge 需在 `[General]` 配置 `http-api = yourkey@0.0.0.0:6171`
+            - 自动策略组临时覆盖另需 `http-api-mcp = true`
+
+            ### 附件
+            - `sg-console-*-debug.apk`：安装包
+            - `*.sha256`：校验文件
