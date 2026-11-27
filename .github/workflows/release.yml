@@ -16,6 +16,11 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -41,9 +46,25 @@ jobs:
             echo "ANDROID_SDK_ROOT=$SDK"
           } >> "$GITHUB_ENV"
 
-      - name: Build debug APK
+      - name: Decode signing keystore
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          set -euo pipefail
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "keystore decoded: $(wc -c < "$RUNNER_TEMP/release.jks") bytes"
+
+      - name: Build signed release APK
+        if: env.KEYSTORE_B64 != ''
         run: |
           chmod +x ./gradlew
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Build debug APK (no signing secrets)
+        if: env.KEYSTORE_B64 == ''
+        run: |
+          chmod +x ./gradlew
+          echo "::notice::未配置 ANDROID_KEYSTORE_BASE64，回退为 debug 签名"
           ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
       - name: Prepare release asset
@@ -54,16 +75,31 @@ jobs:
           if [ -z "${VERSION}" ] || [ "${VERSION}" = "${GITHUB_REF_NAME}" ]; then
             VERSION="dev-${GITHUB_SHA::7}"
           fi
-          FILE="sg-console-${VERSION}-debug.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "${FILE}"
+          if [ -n "${KEYSTORE_B64}" ]; then
+            SRC="app/build/outputs/apk/release/app-release.apk"
+            KIND="release"
+          else
+            SRC="app/build/outputs/apk/debug/app-debug.apk"
+            KIND="debug"
+          fi
+          FILE="sg-console-${VERSION}-${KIND}.apk"
+          cp "${SRC}" "${FILE}"
           sha256sum "${FILE}" > "${FILE}.sha256"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "kind=${KIND}" >> "$GITHUB_OUTPUT"
           echo "file=${FILE}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify APK signature
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          APKSIGNER="$(ls -d "$SDK"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)"
+          "$APKSIGNER" verify --verbose --print-certs "${{ steps.pkg.outputs.file }}" || true
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: sg-console-${{ steps.pkg.outputs.version }}-debug
+          name: sg-console-${{ steps.pkg.outputs.version }}-${{ steps.pkg.outputs.kind }}
           path: |
             ${{ steps.pkg.outputs.file }}
             ${{ steps.pkg.outputs.file }}.sha256
@@ -73,7 +109,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          name: SG Console ${{ github.ref_name }} (debug)
+          name: SG Console ${{ github.ref_name }} (${{ steps.pkg.outputs.kind }})
           files: |
             ${{ steps.pkg.outputs.file }}
             ${{ steps.pkg.outputs.file }}.sha256
@@ -81,10 +117,11 @@ jobs:
           body: |
             ### 安装
             - 最低 Android 8.0（API 26），目标 API 35
-            - **debug 签名**：与本地构建的包签名不同，装过其他 debug 包的需先卸载
             - 连接 Surge 需在 `[General]` 配置 `http-api = yourkey@0.0.0.0:6171`
             - 自动策略组临时覆盖另需 `http-api-mcp = true`
 
             ### 附件
-            - `sg-console-*-debug.apk`：安装包
+            - `sg-console-*-${{ steps.pkg.outputs.kind }}.apk`：安装包
             - `*.sha256`：校验文件
+
+            > 签名类型：**${{ steps.pkg.outputs.kind }}**。release 包签名固定，可覆盖升级；debug 包每次构建签名不同，换包需先卸载。
